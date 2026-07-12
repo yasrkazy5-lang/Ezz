@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mod Zipper</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Tajawal', sans-serif;
+    background: #0f1117;
+    color: #e8e8e8;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    background: #1a1d27;
+    border: 1px solid #2a2d3a;
+    border-radius: 16px;
+    padding: 32px;
+    width: 100%;
+    max-width: 480px;
+  }
+  .logo { font-size: 28px; font-weight: 800; color: #5dade2; margin-bottom: 4px; }
+  .logo span { color: #27ae60; }
+  .sub { font-size: 13px; color: #666; margin-bottom: 28px; }
+
+  .pick-btn {
+    width: 100%;
+    padding: 40px 20px;
+    background: #0f1117;
+    border: 2px dashed #2a2d3a;
+    border-radius: 12px;
+    color: #aaa;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .pick-btn:hover { border-color: #5dade2; color: #5dade2; background: #1e2233; }
+  .pick-icon { font-size: 36px; display: block; margin-bottom: 10px; }
+
+  .file-list { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
+  .file-item {
+    background: #0f1117;
+    border: 1px solid #2a2d3a;
+    border-radius: 8px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .file-name { color: #ccc; word-break: break-all; flex: 1; }
+  .file-remove {
+    background: none; border: none; color: #555;
+    cursor: pointer; font-size: 16px; padding: 0 4px; transition: color 0.2s;
+  }
+  .file-remove:hover { color: #e74c3c; }
+  .btn {
+    width: 100%; margin-top: 20px; padding: 14px;
+    background: #5dade2; color: #fff; border: none;
+    border-radius: 10px; font-size: 16px;
+    font-family: 'Tajawal', sans-serif; font-weight: 700;
+    cursor: pointer; transition: background 0.2s;
+  }
+  .btn:hover { background: #3498db; }
+  .btn:disabled { background: #2a2d3a; color: #555; cursor: not-allowed; }
+  .count { font-size: 12px; color: #555; margin-top: 12px; text-align: center; }
+  .empty { text-align: center; color: #444; font-size: 13px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">Mod <span>Zipper</span></div>
+  <div class="sub">اختر مودات ماينكرافت وحمّلها كـ ZIP</div>
+
+  <button class="pick-btn" onclick="document.getElementById('fi').click()">
+    <span class="pick-icon">📦</span>
+    اضغط لاختيار الملفات
+  </button>
+  <input type="file" id="fi" multiple style="display:none">
+
+  <div class="file-list" id="fileList"></div>
+  <div class="empty" id="emptyMsg">ما في ملفات بعد</div>
+  <div class="count" id="countMsg"></div>
+
+  <button class="btn" id="downloadBtn" disabled onclick="downloadZip()">📥 حمّل الفولدر ZIP</button>
+</div>
+
+<script>
+  let files = [];
+
+  document.getElementById('fi').addEventListener('change', function() {
+    [...this.files].forEach(f => {
+      if (!files.find(x => x.name === f.name)) files.push(f);
+    });
+    this.value = '';
+    render();
+  });
+
+  function removeFile(name) {
+    files = files.filter(f => f.name !== name);
+    render();
+  }
+
+  function render() {
+    const list = document.getElementById('fileList');
+    list.innerHTML = '';
+    document.getElementById('emptyMsg').style.display = files.length ? 'none' : 'block';
+    document.getElementById('downloadBtn').disabled = files.length === 0;
+    document.getElementById('countMsg').textContent = files.length ? files.length + ' ملف' : '';
+
+    files.forEach(f => {
+      const name = f.name.endsWith('.zip') ? f.name : f.name + '.zip';
+      const div = document.createElement('div');
+      div.className = 'file-item';
+      div.innerHTML = '<span class="file-name">' + name + '</span><button class="file-remove" onclick="removeFile(\'' + f.name.replace(/'/g,"\\'")+'\')">✕</button>';
+      list.appendChild(div);
+    });
+  }
+
+  async function downloadZip() {
+    const btn = document.getElementById('downloadBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ جاري التحضير...';
+
+    try {
+      const zip = new JSZip();
+      const folder = zip.folder('mods_folder');
+
+      for (const f of files) {
+        const name = f.name.endsWith('.zip') ? f.name : f.name + '.zip';
+        folder.file(name, f);
+      }
+
+      const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'mods_folder.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch(e) {
+      alert('حصل خطأ: ' + e.message);
+    }
+
+    btn.disabled = false;
+    btn.textContent = '📥 حمّل الفولدر ZIP';
+  }
+
+  render();
+</script>
+</body>
+</html>
